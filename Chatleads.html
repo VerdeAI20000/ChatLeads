@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Boceto Funcional - Bot FIDES</title>
+    <style>
+        :root {
+            --primary-color: #005f73; /* Tono serio/seguridad */
+            --secondary-color: #e9d8a6; /* Acento suave */
+            --bg-color: #f0f2f5;
+            --chat-bg: #e5ddd5;
+            --bot-bubble: #ffffff;
+            --user-bubble: #dcf8c6;
+            --text-color: #333;
+            --font-family: 'Segoe UI', Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: #d1d7db;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* --- LAYOUT --- */
+        #app-container {
+            display: flex;
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+
+        /* --- IZQUIERDA: CHAT --- */
+        #chat-interface {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #ccc;
+            position: relative;
+        }
+
+        header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        header h1 {
+            font-size: 1.1rem;
+            margin: 0;
+            font-weight: 600;
+        }
+        header span {
+            font-size: 0.8rem;
+            opacity: 0.9;
+            font-weight: 400;
+        }
+
+        .avatar {
+            width: 40px;
+            height: 40px;
+            background-color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary-color);
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        #messages-area {
+            flex: 1;
+            background-color: var(--chat-bg);
+            background-image: linear-gradient(rgba(229,221,213,0.9), rgba(229,221,213,0.9)); 
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .message {
+            max-width: 75%;
+            padding: 10px 14px;
+            border-radius: 7.5px;
+            position: relative;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            box-shadow: 0 1px 1px rgba(0,0,0,0.1);
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message.bot {
+            align-self: flex-start;
+            background-color: var(--bot-bubble);
+            border-top-left-radius: 0;
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background-color: var(--user-bubble);
+            border-top-right-radius: 0;
+        }
+
+        .message .meta {
+            font-size: 0.7rem;
+            color: #999;
+            text-align: right;
+            margin-top: 5px;
+        }
+
+        /* Cards & Buttons inside chat */
+        .chat-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 5px;
+        }
+
+        .btn-option {
+            background: white;
+            border: 1px solid var(--primary-color);
+            color: var(--primary-color);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        .btn-option:hover {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        .service-list {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        
+        .service-card {
+            background: #f9f9f9;
+            border: 1px solid #ddd;
+            padding: 8px;
+            border-radius: 5px;
+            font-size: 0.85rem;
+        }
+        .service-card strong { color: var(--primary-color); }
+
+        .calendly-card {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-top: 10px;
+            text-align: center;
+        }
+        .calendly-header {
+            background: #006bff;
+            color: white;
+            padding: 10px;
+            font-weight: bold;
+        }
+        .calendly-body {
+            padding: 15px;
+        }
+        .calendly-btn {
+            display: inline-block;
+            background: #006bff;
+            color: white;
+            text-decoration: none;
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-weight: bold;
+        }
+
+        /* Input Area */
+        #input-area {
+            padding: 15px;
+            background: #f0f0f0;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        #user-input {
+            flex: 1;
+            padding: 12px;
+            border-radius: 25px;
+            border: 1px solid #ccc;
+            outline: none;
+        }
+
+        #send-btn {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* --- DERECHA: PANEL DE CONTROL (CLIENTE) --- */
+        #control-panel {
+            width: 350px;
+            background-color: #f8f9fa;
+            padding: 20px;
+            overflow-y: auto;
+            border-left: 1px solid #ddd;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .panel-section {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        .panel-section h3 {
+            margin-top: 0;
+            font-size: 1rem;
+            color: #555;
+            border-bottom: 2px solid var(--secondary-color);
+            padding-bottom: 8px;
+            margin-bottom: 15px;
+        }
+
+        .var-display {
+            font-family: monospace;
+            font-size: 0.9rem;
+            color: #444;
+        }
+        .var-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            border-bottom: 1px dashed #eee;
+            padding-bottom: 2px;
+        }
+        .var-key { font-weight: bold; color: var(--primary-color); }
+        .var-val { color: #2a9d8f; }
+
+        .scenario-btn {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            background: #333;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            text-align: left;
+            font-size: 0.85rem;
+        }
+        .scenario-btn:hover { background: #555; }
+        .scenario-btn.secundary { background: #6c757d; }
+
+        .note {
+            font-size: 0.8rem;
+            color: #666;
+            font-style: italic;
+            background: #fff3cd;
+            padding: 10px;
+            border-radius: 5px;
+        }
+
+        /* Typing indicator */
+        .typing-indicator {
+            padding: 10px 15px;
+            background: var(--bot-bubble);
+            border-radius: 20px;
+            display: inline-block;
+            margin-bottom: 10px;
+        }
+        .typing-dot {
+            height: 7px;
+            width: 7px;
+            background-color: #bbb;
+            border-radius: 50%;
+            display: inline-block;
+            margin: 0 2px;
+            animation: typing 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes typing {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    
+    <!-- CHAT INTERFACE -->
+    <div id="chat-interface">
+        <header>
+            <div class="avatar">F</div>
+            <div>
+                <h1>FIDES - Asistente Virtual</h1>
+                <span>Bot de Ventas & Atención</span>
+            </div>
+        </header>
+
+        <div id="messages-area">
+            <!-- Messages will be injected here -->
+        </div>
+
+        <div id="input-area">
+            <input type="text" id="user-input" placeholder="Escribe un mensaje..." autocomplete="off">
+            <button id="send-btn">➤</button>
+        </div>
+    </div>
+
+    <!-- CONTROL PANEL (FOR CLIENT/DEV) -->
+    <div id="control-panel">
+        <div class="panel-section">
+            <h3>Variables Capturadas</h3>
+            <div id="variables-display" class="var-display">
+                <!-- JS will update this -->
+                <div class="var-row"><span class="var-key">Nombre:</span> <span class="var-val">-</span></div>
+                <div class="var-row"><span class="var-key">Tel:</span> <span class="var-val">-</span></div>
+                <div class="var-row"><span class="var-key">Rol:</span> <span class="var-val">-</span></div>
+                <div class="var-row"><span class="var-key">Plan Interés:</span> <span class="var-val">-</span></div>
+                <div class="var-row"><span class="var-key">Zona:</span> <span class="var-val">-</span></div>
+            </div>
+        </div>
+
+        <div class="panel-section">
+            <h3>Escenarios de Prueba</h3>
+            <div class="note">Selecciona un escenario para ver el flujo completo automáticamente o reinicia para probar manual.</div>
+            <br>
+            <button class="scenario-btn" onclick="runScenario(1)">1. Flujo Platinum + Agenda OK</button>
+            <button class="scenario-btn" onclick="runScenario(2)">2. Servicios > Rec. Facial > Gold</button>
+            <button class="scenario-btn" onclick="runScenario(3)">3. Fuera de Zona + Datos</button>
+            <button class="scenario-btn secundary" onclick="resetChat()">🔄 Reiniciar Conversación</button>
+        </div>
+
+        <div class="panel-section">
+            <h3>Simular Follow-up</h3>
+            <div class="note">Estos mensajes se envían si el usuario no agenda.</div>
+            <br>
+            <button class="scenario-btn secundary" onclick="triggerFollowUp(1)">Enviar Follow-up 1 (5 min)</button>
+            <button class="scenario-btn secundary" onclick="triggerFollowUp(2)">Enviar Follow-up 2 (24 hs)</button>
+        </div>
+        
+        <div class="panel-section">
+            <h3>Nota para el Cliente</h3>
+            <p style="font-size:0.85rem; color:#555;">
+                Este prototipo simula la lógica del bot en Meta (WhatsApp/IG). 
+                El objetivo es validar el tono ("Fides te cuida"), la información de los planes (Silver/Gold/Platinum) y la conversión a Calendly.
+                No requiere instalación, corre 100% en navegador.
+            </p>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    /**
+     * CONFIGURACIÓN Y DATOS
+     */
+    const PLANS = {
+        silver: {
+            name: "Concierge Silver",
+            desc: "• Seguridad inteligente con tótem<br>• Guardia virtual remota<br>• Monitoreo 24/7 + Cámaras<br>• Alarmas y doble vía de grabación"
+        },
+        gold: {
+            name: "Concierge Gold",
+            desc: "• <b>Todo lo de Silver</b><br>• Reconocimiento facial<br>• Ingreso por QR (con restricciones)<br>• Botón de salida controlado<br>• Acceso a registros"
+        },
+        platinum: {
+            name: "Concierge Platinum",
+            desc: "• <b>Todo lo de Gold</b><br>• Recepción y validación de visitas<br>• Recepción de paquetería autorizada<br>• Gestión de incidencias internas (ascensores, técnicos)"
+        }
+    };
+
+    const SERVICES = [
+        { id: 'totem', title: "Tótem con cámaras", desc: "Dispositivo de acceso controlado + verificación visual." },
+        { id: 'facial', title: "Reconocimiento facial", desc: "Control de acceso sin contacto y trazabilidad." },
+        { id: 'tag', title: "Tag vehicular", desc: "Acceso vehicular automatizado y seguro." },
+        { id: 'virtual', title: "Portería virtual", desc: "Operadores 24/7 autorizan accesos y eventos." },
+        { id: 'alarms', title: "Alarmas perimetrales", desc: "Detección anticipada de intrusiones." },
+        { id: 'monitor', title: "Monitoreo 24/7", desc: "Central de monitoreo con respuesta inmediata." },
+        { id: 'cards', title: "Lector de tarjetas", desc: "Tarjetas personalizadas para control segmentado." },
+        { id: 'manage', title: "Gestión integral", desc: "Paquetería, alquileres y mantenimiento." }
+    ];
+
+    /**
+     * ESTADO DEL BOT
+     */
+    let state = {
+        step: 'INIT', // INIT, SHOW_PLANS, PLAN_DETAIL, CHECK_ZONE, CAPTURE_DATA, CLOSING
+        data: {
+            name: null,
+            phone: null,
+            role: null,
+            planOfInterest: null,
+            zone: null
+        },
+        dataQueue: [], // Cola de datos faltantes por pedir
+        history: []
+    };
+
+    // Referencias DOM
+    const messagesArea = document.getElementById('messages-area');
+    const userInput = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-btn');
+    const varDisplay = document.getElementById('variables-display');
+
+    /**
+     * FUNCIONES UI CHAT
+     */
+    function scrollToBottom() {
+        messagesArea.scrollTop = messagesArea.scrollHeight;
+    }
+
+    function addMessage(text, sender, type = 'text', delay = 0) {
+        // Simular typing
+        if(sender === 'bot') {
+            showTyping();
+            setTimeout(() => {
+                hideTyping();
+                renderMessage(text, sender, type);
+            }, delay || 600); // Pequeño delay natural
+        } else {
+            renderMessage(text, sender, type);
+        }
+    }
+
+    function showTyping() {
+        const typingHTML = `
+            <div class="typing-indicator" id="typing-indicator">
+                <div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>
+            </div>`;
+        const div = document.createElement('div');
+        div.id = "typing-wrapper";
+        div.innerHTML = typingHTML;
+        messagesArea.appendChild(div);
+        scrollToBottom();
+    }
+
+    function hideTyping() {
+        const el = document.getElementById("typing-wrapper");
+        if(el) el.remove();
+    }
+
+    function renderMessage(content, sender, type) {
+        const msgDiv = document.createElement('div');
+        msgDiv.classList.add('message', sender);
+        
+        let innerHTML = '';
+        if (type === 'html') {
+            innerHTML = content;
+        } else {
+            innerHTML = content.replace(/\n/g, '<br>');
+        }
+
+        const time = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        msgDiv.innerHTML = `${innerHTML}<div class="meta">${time}</div>`;
+        
+        messagesArea.appendChild(msgDiv);
+        scrollToBottom();
+        
+        // Guardar en historial simple (no persistente)
+        state.history.push({sender, content});
+    }
+
+    function addQuickReplies(options) {
+        // options: [{label: 'Texto', value: 'código'}]
+        setTimeout(() => {
+            const container = document.createElement('div');
+            container.classList.add('chat-options');
+            
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.classList.add('btn-option');
+                btn.innerText = opt.label;
+                btn.onclick = () => handleUserAction(opt.value, opt.label);
+                container.appendChild(btn);
+            });
+            
+            // Append to the last message (bot's)
+            messagesArea.appendChild(container);
+            scrollToBottom();
+        }, 700); // Aparecen un poco después del mensaje
+    }
+
+    function updateVarDisplay() {
+        varDisplay.innerHTML = `
+            <div class="var-row"><span class="var-key">Nombre:</span> <span class="var-val">${state.data.name || '-'}</span></div>
+            <div class="var-row"><span class="var-key">Tel:</span> <span class="var-val">${state.data.phone || '-'}</span></div>
+            <div class="var-row"><span class="var-key">Rol:</span> <span class="var-val">${state.data.role || '-'}</span></div>
+            <div class="var-row"><span class="var-key">Plan Interés:</span> <span class="var-val">${state.data.planOfInterest || '-'}</span></div>
+            <div class="var-row"><span class="var-key">Zona:</span> <span class="var-val">${state.data.zone || '-'}</span></div>
+        `;
+    }
+
+    /**
+     * LÓGICA DEL BOT (CORE)
+     */
+    function initBot() {
+        addMessage("Hola, soy el asistente de Fides, una empresa que te cuida siempre. Gracias por tu interés 🙌 ¿Qué servicio o plan te interesó?", 'bot', 'text', 100);
+        
+        addQuickReplies([
+            {label: 'Concierge Silver', value: 'PLAN_SILVER'},
+            {label: 'Concierge Gold', value: 'PLAN_GOLD'},
+            {label: 'Concierge Platinum', value: 'PLAN_PLATINUM'},
+            {label: 'Quiero conocer los servicios', value: 'SHOW_SERVICES'},
+            {label: 'No estoy seguro/a', value: 'NOT_SURE'}
+        ]);
+        state.step = 'INIT';
+    }
+
+    function handleUserAction(value, labelText) {
+        // Renderizar lo que el usuario "dijo" al hacer click
+        addMessage(labelText, 'user');
+        
+        // Procesar lógica
+        processLogic(value);
+    }
+
+    function processLogic(trigger) {
+        
+        // --- SELECCIÓN DE PLAN ---
+        if (['PLAN_SILVER', 'PLAN_GOLD', 'PLAN_PLATINUM'].includes(trigger)) {
+            const planKey = trigger.split('_')[1].toLowerCase();
+            state.data.planOfInterest = PLANS[planKey].name;
+            updateVarDisplay();
+
+            const description = `<b>${PLANS[planKey].name}:</b><br>${PLANS[planKey].desc}`;
+            addMessage(description, 'bot', 'html');
+            
+            setTimeout(() => {
+                addMessage("¿En qué barrio/zona está el edificio? (Brindamos servicio en CABA + 40km)", 'bot');
+                state.step = 'CHECK_ZONE';
+            }, 1000);
+            return;
+        }
+
+        // --- VER SERVICIOS ---
+        if (trigger === 'SHOW_SERVICES') {
+            let cardsHTML = `<div class="service-list">`;
+            SERVICES.forEach(s => {
+                cardsHTML += `<div class="service-card"><strong>${s.title}</strong><br>${s.desc}</div>`;
+            });
+            cardsHTML += `</div>`;
+            
+            addMessage(cardsHTML, 'bot', 'html');
+            setTimeout(() => {
+                addMessage("¿Cuál te interesa más para tu edificio?", 'bot');
+                addQuickReplies([
+                    {label: 'Reconocimiento Facial', value: 'SRV_FACIAL'},
+                    {label: 'Portería Virtual', value: 'SRV_VIRTUAL'},
+                    {label: 'Gestión Integral', value: 'SRV_MANAGE'},
+                    {label: 'Monitoreo / Alarmas', value: 'SRV_MONITOR'}
+                ]);
+            }, 800);
+            return;
+        }
+
+        // --- RECOMENDACIÓN DESDE SERVICIOS ---
+        if (trigger.startsWith('SRV_')) {
+            let recommended = 'PLAN_SILVER';
+            let reasoning = "Para eso, el plan Silver es un excelente punto de partida.";
+            
+            if(trigger === 'SRV_FACIAL') {
+                recommended = 'PLAN_GOLD';
+                reasoning = "El reconocimiento facial está incluido en nuestro plan <b>Concierge Gold</b>.";
+            } else if (trigger === 'SRV_MANAGE') {
+                recommended = 'PLAN_PLATINUM';
+                reasoning = "Para gestión integral (paquetería, visitas), te recomiendo el plan <b>Concierge Platinum</b>.";
+            }
+
+            addMessage(reasoning, 'bot', 'html');
+            setTimeout(() => {
+                processLogic(recommended); // Redirigir al flujo de plan
+            }, 1000);
+            return;
+        }
+
+        // --- NO ESTOY SEGURO (Discovery) ---
+        if (trigger === 'NOT_SURE') {
+            addMessage("No hay problema. ¿Qué es lo más importante para vos hoy?", 'bot');
+            addQuickReplies([
+                {label: 'Solo Accesos', value: 'NEED_ACCESS'},
+                {label: 'Seguridad/Monitoreo', value: 'NEED_MONITOR'},
+                {label: 'Gestión Completa', value: 'NEED_FULL'}
+            ]);
+            return;
+        }
+
+        if (trigger === 'NEED_ACCESS') processLogic('SRV_FACIAL'); // -> Gold
+        if (trigger === 'NEED_MONITOR') processLogic('SRV_MONITOR'); // -> Silver
+        if (trigger === 'NEED_FULL') processLogic('SRV_MANAGE'); // -> Platinum
+
+        // --- DATOS FALTANTES (QUEUE) ---
+        if (state.step === 'CAPTURE_DATA') {
+            // Se asume que trigger es el texto ingresado por el usuario
+            const currentField = state.dataQueue.shift();
+            
+            if (currentField === 'role') {
+                state.data.role = trigger; // En realidad vendría de botón, pero simplificamos
+            } else {
+                state.data[currentField] = trigger; // Name, Phone, etc.
+            }
+            updateVarDisplay();
+
+            if (state.dataQueue.length > 0) {
+                askNextData();
+            } else {
+                offerCalendly();
+            }
+        }
+
+        // --- MANEJO DE ZONA ---
+        // (Esto se llama desde processInput cuando step == CHECK_ZONE)
+        
+        // --- FINALIZAR ---
+        if (trigger === 'CLOSE_CHAT') {
+            addMessage("¡Perfecto! Un asesor analizará tu caso y te contactará a la brevedad. Gracias por contactar a Fides.", 'bot');
+            state.step = 'ENDED';
+        }
+    }
+
+    // Input de texto manual
+    function handleManualInput() {
+        const text = userInput.value.trim();
+        if(!text) return;
+        
+        addMessage(text, 'user');
+        userInput.value = '';
+
+        // Router básico según paso
+        if (state.step === 'CHECK_ZONE') {
+            state.data.zone = text;
+            updateVarDisplay();
+            
+            // Lógica "Mock" de validación de zona
+            const lowerZone = text.toLowerCase();
+            const invalidZones = ['mar del plata', 'cordoba', 'mendoza', 'rosario', 'ushuaia', 'jujuy'];
+            const isInvalid = invalidZones.some(z => lowerZone.includes(z));
+
+            if (isInvalid) {
+                handleOutOfZone();
+            } else {
+                // Zona OK -> Pedir datos
+                addMessage("¡Excelente! Cubrimos esa zona.", 'bot');
+                startDataCollection();
+            }
+        } 
+        else if (state.step === 'CAPTURE_DATA') {
+            processLogic(text); // Pasa el texto como dato
+        }
+        else {
+            // Fallback genérico si escriben en momento inesperado
+            setTimeout(() => addMessage("Por favor, seleccioná una opción para poder asesorarte mejor o confirmá lo solicitado.", 'bot'), 1000);
+        }
+    }
+
+    function handleOutOfZone() {
+        addMessage("Gracias por contarnos. Hoy brindamos servicio en CABA y hasta 40 km a la redonda. Si querés, igual puedo tomar tus datos y un asesor te confirma alternativas.", 'bot');
+        addQuickReplies([
+            {label: 'Dejar datos igual', value: 'FORCE_DATA'},
+            {label: 'Finalizar', value: 'CLOSE_CHAT'}
+        ]);
+        
+        // Hack para mapear el click de "Dejar datos" a iniciar recolección
+        // Sobreescribimos handleUserAction temporalmente o manejamos en processLogic
+        // Para simplificar, agregamos caso especial en processLogic o un bridge aquí:
+        state.step = 'WAITING_DECISION';
+    }
+    
+    // Extendemos processLogic para el caso OutOfZone
+    const originalProcessLogic = processLogic;
+    processLogic = function(trigger) {
+        if(trigger === 'FORCE_DATA') {
+            startDataCollection();
+            return;
+        }
+        originalProcessLogic(trigger);
+    }
+
+    function startDataCollection() {
+        // Definir qué falta
+        state.dataQueue = [];
+        if(!state.data.name) state.dataQueue.push('name');
+        if(!state.data.phone) state.dataQueue.push('phone');
+        if(!state.data.role) state.dataQueue.push('role');
+
+        if(state.dataQueue.length > 0) {
+            state.step = 'CAPTURE_DATA';
+            addMessage("Para asesorarte bien, necesito validar unos datos mínimos.", 'bot');
+            askNextData();
+        } else {
+            offerCalendly();
+        }
+    }
+
+    function askNextData() {
+        const next = state.dataQueue[0];
+        setTimeout(() => {
+            if (next === 'name') addMessage("¿Cuál es tu nombre completo?", 'bot');
+            if (next === 'phone') addMessage("¿Podrías indicarme un teléfono de contacto (con código de área)?", 'bot');
+            if (next === 'role') {
+                addMessage("¿Cuál es tu rol en el edificio?", 'bot');
+                addQuickReplies([
+                    {label: 'Propietario/Inquilino', value: 'Propietario'},
+                    {label: 'Administrador', value: 'Administrador'},
+                    {label: 'Constructor', value: 'Constructor'}
+                ]);
+            }
+        }, 600);
+    }
+
+    function offerCalendly() {
+        addMessage("¡Gracias! Lo ideal ahora es coordinar una reunión breve (virtual o presencial) para ver los detalles.", 'bot');
+        
+        const calendlyHTML = `
+            <div class="calendly-card">
+                <div class="calendly-header">Agendá tu reunión</div>
+                <div class="calendly-body">
+                    <p>Elegí el horario que mejor te quede:</p>
+                    <a href="#" onclick="alert('En producción, esto abre Calendly'); return false;" class="calendly-btn">📅 Agendar por Calendly</a>
+                </div>
+            </div>
+        `;
+        
+        setTimeout(() => {
+            addMessage(calendlyHTML, 'bot', 'html');
+            // Mock de confirmación final post-click (simulado)
+        }, 800);
+        state.step = 'OFFERED_CALENDLY';
+    }
+
+    // Botones de Follow Up
+    function triggerFollowUp(num) {
+        if(num === 1) {
+            addMessage("¿Querés que te deje el link para agendar cuando te quede cómodo/a?", 'bot');
+        } else {
+            addMessage("Último recordatorio: si querés, podés reservar tu reunión acá cuando gustes.", 'bot');
+        }
+    }
+
+    // Listeners
+    sendBtn.addEventListener('click', handleManualInput);
+    userInput.addEventListener('keypress', (e) => {
+        if(e.key === 'Enter') handleManualInput();
+    });
+
+    /**
+     * GESTIÓN DE ESCENARIOS (DEMOS)
+     */
+    function resetChat() {
+        messagesArea.innerHTML = '';
+        state = {
+            step: 'INIT',
+            data: { name: null, phone: null, role: null, planOfInterest: null, zone: null },
+            dataQueue: [],
+            history: []
+        };
+        updateVarDisplay();
+        initBot();
+    }
+
+    async function runScenario(id) {
+        resetChat();
+        
+        // Helper para simular usuario
+        const userSays = (txt, val, delay=1000) => {
+            return new Promise(resolve => {
+                setTimeout(() => {
+                    handleUserAction(val || txt, txt);
+                    resolve();
+                }, delay);
+            });
+        };
+        const manualType = (txt, delay=1000) => {
+            return new Promise(resolve => {
+                setTimeout(() => {
+                    userInput.value = txt;
+                    handleManualInput();
+                    resolve();
+                }, delay);
+            });
+        };
+
+        if (id === 1) {
+            // Scenario 1: Platinum -> OK
+            // Wait for intro
+            setTimeout(async () => {
+                await userSays("Concierge Platinum", "PLAN_PLATINUM");
+                // Bot explains... asks zone
+                await manualType("Palermo, CABA", 2500); // Wait for bot explanation
+                // Bot asks Name
+                await manualType("Carlos Ruiz", 1500);
+                // Bot asks Phone
+                await manualType("11 5555 9999", 1500);
+                // Bot asks Role -> User clicks
+                await userSays("Administrador", "Administrador", 1500);
+                // Bot offers Calendly
+            }, 1000);
+        }
+
+        if (id === 2) {
+            // Scenario 2: Services -> Facial -> Gold -> OK
+            setTimeout(async () => {
+                await userSays("Quiero conocer los servicios", "SHOW_SERVICES");
+                // Bot shows cards
+                await userSays("Reconocimiento Facial", "SRV_FACIAL", 2000);
+                // Bot recommends Gold -> redirects to Plan Logic
+                // Bot explains Gold... asks zone
+                await manualType("Belgrano", 3000);
+                // Data collection
+                await manualType("Lucía Mendez", 1500);
+                await manualType("11 4444 8888", 1500);
+                await userSays("Propietario", "Propietario", 1500);
+            }, 1000);
+        }
+
+        if (id === 3) {
+            // Scenario 3: Out of Zone -> Capture Data
+            setTimeout(async () => {
+                await userSays("Concierge Silver", "PLAN_SILVER");
+                // Bot explains... asks zone
+                await manualType("Mar del Plata", 2500);
+                // Bot rejects
+                await userSays("Dejar datos igual", "FORCE_DATA", 2000);
+                // Data collection
+                await manualType("Roberto Gomez", 1500);
+                await manualType("223 555 0000", 1500);
+                await userSays("Constructor", "Constructor", 1500);
+                // Bot offers Calendly (or standard close in this case, but flow leads to calendly as "meeting")
+            }, 1000);
+        }
+    }
+
+    // Arrancar
+    window.onload = initBot;
+
+</script>
+
+</body>
+</html>
